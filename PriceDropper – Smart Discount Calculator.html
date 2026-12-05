@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PriceDropper – Smart Discount Calculator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #ffd84d;
+  --bg-ink: #14213d;
+  --tag: #fffdf5;
+  --ink: #14213d;
+  --muted: #5b6480;
+  --pop: #e6246b;
+  --good: #0b8a5a;
+  --line: #14213d;
+  --err: #c2261f;
+  --font: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1730; --bg-ink: #ffd84d; --tag: #1c2748; --ink: #f4f1e6;
+    --muted: #a6b0d2; --pop: #ff5c93; --good: #4be0a4; --line: #ffd84d; --err: #ff8a82;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1730; --bg-ink: #ffd84d; --tag: #1c2748; --ink: #f4f1e6;
+  --muted: #a6b0d2; --pop: #ff5c93; --good: #4be0a4; --line: #ffd84d; --err: #ff8a82;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; min-height: 100%;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font); line-height: 1.5;
+  display: grid; place-items: center; padding: 2rem 1rem;
+  overflow-x: hidden;
+}
+.stage { width: 100%; max-width: 880px; }
+header { text-align: center; margin-bottom: 2rem; }
+h1 {
+  font-size: clamp(2.6rem, 9vw, 5rem); font-weight: 800; line-height: .95;
+  margin: 0; letter-spacing: -.03em;
+}
+h1 .drop { display: inline-block; color: var(--pop); transform: translateY(.12em) rotate(-4deg); }
+header p { margin: .75rem 0 0; font-size: 1.1rem; color: var(--ink); opacity: .8; }
+
+.tags { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+@media (max-width: 700px) { .tags { grid-template-columns: 1fr; } }
+
+.tag {
+  position: relative; background: var(--tag);
+  border: 3px solid var(--line); border-radius: 22px;
+  padding: 3.2rem 1.6rem 1.8rem;
+  box-shadow: 8px 8px 0 var(--line);
+}
+.tag::before { /* punched hole */
+  content: ""; position: absolute; top: 14px; left: 50%; width: 22px; height: 22px;
+  margin-left: -11px; border: 3px solid var(--line); border-radius: 50%; background: var(--bg);
+}
+.tag::after { /* string */
+  content: ""; position: absolute; top: -26px; left: 50%; width: 3px; height: 50px;
+  background: var(--line); transform: translateX(-50%) rotate(8deg); transform-origin: bottom;
+  z-index: -1;
+}
+.tag.result { transform: rotate(1.5deg); }
+@media (max-width: 700px) { .tag.result { transform: none; } }
+
+label { display: block; font-weight: 800; font-size: 1.05rem; margin-bottom: .35rem; }
+.field { margin-bottom: 1.2rem; }
+.input-wrap { display: flex; align-items: center; border: 3px solid var(--line); border-radius: 14px; background: var(--tag); }
+.input-wrap:focus-within { outline: 3px solid var(--pop); outline-offset: 2px; }
+.input-wrap.invalid { border-color: var(--err); }
+.affix { padding: 0 .9rem; font-weight: 800; font-size: 1.3rem; color: var(--muted); }
+input[type="text"] {
+  flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink);
+  font: 800 1.6rem var(--font); padding: .6rem .2rem; outline: none;
+}
+.hint { min-height: 1.3rem; margin: .3rem 0 0; font-size: .9rem; color: var(--err); font-weight: 500; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.chip {
+  font: 800 .95rem var(--font); color: var(--ink); background: transparent;
+  border: 2px solid var(--line); border-radius: 999px; padding: .3rem .85rem; cursor: pointer;
+}
+.chip:hover, .chip.on { background: var(--pop); border-color: var(--pop); color: #fff; }
+.chip:focus-visible, .btn:focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; }
+
+.actions { display: flex; gap: .75rem; margin-top: 1.4rem; }
+.btn {
+  font: 800 1.1rem var(--font); cursor: pointer; border-radius: 14px; padding: .8rem 1.4rem;
+  border: 3px solid var(--line); transition: transform .12s, box-shadow .12s;
+}
+.btn.primary { flex: 1; background: var(--pop); color: #fff; box-shadow: 4px 4px 0 var(--line); }
+.btn.primary:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 var(--line); }
+.btn.primary:active { transform: translate(3px,3px); box-shadow: 1px 1px 0 var(--line); }
+.btn.ghost { background: transparent; color: var(--ink); }
+.btn.ghost:hover { background: var(--bg); }
+
+.label-sm { font-weight: 500; color: var(--muted); font-size: .95rem; margin: 0; }
+.was { font-size: 1.4rem; font-weight: 500; color: var(--muted); text-decoration: line-through; text-decoration-color: var(--pop); text-decoration-thickness: 3px; margin: 0; }
+.final {
+  font-size: clamp(3rem, 11vw, 4.6rem); font-weight: 800; letter-spacing: -.04em; line-height: 1;
+  margin: .2rem 0 1rem; font-variant-numeric: tabular-nums; word-break: break-all;
+}
+.badge {
+  display: inline-block; background: var(--good); color: #fff; font-weight: 800;
+  border-radius: 999px; padding: .3rem 1rem; font-size: 1.05rem;
+}
+:root[data-theme="dark"] .badge { color: #0f1730; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .badge { color: #0f1730; } }
+.empty { color: var(--muted); }
+.divider { border: 0; border-top: 3px dashed var(--line); margin: 1.2rem 0; opacity: .5; }
+.row { display: flex; justify-content: space-between; font-weight: 500; }
+.row strong { font-weight: 800; }
+.barcode {
+  height: 34px; margin-top: 1.4rem; opacity: .85;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 3px, transparent 3px 6px, var(--ink) 6px 7px, transparent 7px 12px, var(--ink) 12px 16px, transparent 16px 19px);
+}
+.tags.second { margin-top: 2.2rem; }
+.tag.plain { padding-top: 2.6rem; }
+.tag.plain::before, .tag.plain::after { display: none; }
+.tag.plain.tilt-l { transform: rotate(-1.2deg); }
+.tag.plain.tilt-r { transform: rotate(1deg); }
+@media (max-width: 700px) { .tag.plain.tilt-l, .tag.plain.tilt-r { transform: none; } }
+.tag h2 { font-size: 1.15rem; font-weight: 800; margin: 0 0 1rem; }
+
+/* Deal verdict stamp */
+.stamp-zone { display: grid; place-items: center; min-height: 150px; }
+.stamp {
+  text-align: center; color: var(--pop); border: 5px double var(--pop); border-radius: 14px;
+  padding: .6rem 1.4rem; transform: rotate(-6deg); font-weight: 800; line-height: 1.1;
+}
+.stamp .emoji { display: block; font-size: 2.4rem; }
+.stamp .word { display: block; font-size: clamp(1.8rem, 6vw, 2.4rem); letter-spacing: -.02em; }
+.stamp.pop { animation: slam .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes slam { from { transform: rotate(-14deg) scale(1.9); opacity: 0; } to { transform: rotate(-6deg) scale(1); opacity: 1; } }
+.stamp.idle { color: var(--muted); border-color: var(--muted); border-style: dashed; }
+.verdict-note { text-align: center; margin: .9rem 0 1.2rem; color: var(--muted); }
+.meter { display: flex; height: 26px; border: 3px solid var(--line); border-radius: 999px; overflow: hidden; }
+.meter .pay { width: 100%; background: var(--ink); transition: width .6s ease; }
+.meter .save { flex: 1; background: repeating-linear-gradient(45deg, var(--pop) 0 8px, transparent 8px 16px); }
+.meter-labels { display: flex; justify-content: space-between; font-size: .9rem; margin-top: .4rem; font-weight: 500; }
+
+/* Savings could buy */
+.buy-row { display: flex; align-items: center; gap: .8rem; padding: .55rem 0; border-bottom: 2px dashed color-mix(in srgb, var(--line) 35%, transparent); }
+.buy-row:last-of-type { border-bottom: 0; }
+.buy-count { min-width: 3.2rem; font: 800 1.5rem var(--font); font-variant-numeric: tabular-nums; }
+.buy-what { flex: 1; font-size: .95rem; color: var(--muted); }
+.buy-icons { font-size: 1.3rem; letter-spacing: .05em; word-break: break-all; }
+.buy-empty { color: var(--muted); margin: 0; }
+.fine { font-size: .8rem; color: var(--muted); margin: .8rem 0 0; }
+@media (prefers-reduced-motion: reduce) { .stamp.pop { animation: none; } .meter .pay { transition: none; } }
+footer { text-align: center; margin-top: 2.2rem; font-size: .95rem; opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="stage">
+  <header>
+    <h1>Price<span class="drop">Dropper</span></h1>
+    <p>Type a price and a discount. See what you really pay.</p>
+  </header>
+
+  <div class="tags">
+    <form class="tag" id="calc" novalidate autocomplete="off">
+      <div class="field">
+        <label for="price">Original price</label>
+        <div class="input-wrap" id="price-wrap">
+          <span class="affix">₹</span>
+          <input type="text" id="price" inputmode="decimal" placeholder="2499" aria-describedby="price-hint">
+        </div>
+        <p class="hint" id="price-hint" role="alert"></p>
+      </div>
+
+      <div class="field">
+        <label for="discount">Discount</label>
+        <div class="input-wrap" id="discount-wrap">
+          <input type="text" id="discount" inputmode="decimal" placeholder="25" aria-describedby="discount-hint">
+          <span class="affix">%</span>
+        </div>
+        <p class="hint" id="discount-hint" role="alert"></p>
+        <div class="chips" aria-label="Quick discounts">
+          <button type="button" class="chip" data-pct="10">10%</button>
+          <button type="button" class="chip" data-pct="20">20%</button>
+          <button type="button" class="chip" data-pct="30">30%</button>
+          <button type="button" class="chip" data-pct="50">50%</button>
+          <button type="button" class="chip" data-pct="70">70%</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn primary">Drop the price</button>
+        <button type="button" class="btn ghost" id="reset">Reset</button>
+      </div>
+    </form>
+
+    <section class="tag result" aria-live="polite">
+      <p class="label-sm">You pay</p>
+      <p class="was" id="was">&nbsp;</p>
+      <p class="final" id="final">₹0.00</p>
+      <span class="badge" id="badge" hidden></span>
+      <p class="empty" id="empty">Enter a price and a discount to see your new price.</p>
+      <hr class="divider">
+      <div class="row"><span>You save</span><strong id="saved">₹0.00</strong></div>
+      <div class="row"><span>Discount applied</span><strong id="applied">0%</strong></div>
+      <div class="barcode" aria-hidden="true"></div>
+    </section>
+  </div>
+
+  <div class="tags second">
+    <section class="tag plain tilt-l" aria-live="polite">
+      <h2>Deal verdict</h2>
+      <div class="stamp-zone">
+        <div class="stamp idle" id="stamp"><span class="emoji">🤔</span><span class="word">Waiting</span></div>
+      </div>
+      <p class="verdict-note" id="verdict-note">Your deal gets a stamp once you enter numbers.</p>
+      <div class="meter" aria-hidden="true"><div class="pay" id="meter-pay"></div><div class="save"></div></div>
+      <div class="meter-labels"><span id="meter-pay-label">You pay 100%</span><span id="meter-save-label">Saved 0%</span></div>
+    </section>
+
+    <section class="tag plain tilt-r" aria-live="polite">
+      <h2>Your savings could buy</h2>
+      <div id="buy-list"><p class="buy-empty">Calculate a discount to see what the saved money turns into.</p></div>
+      <p class="fine">Rough everyday prices, just for fun.</p>
+    </section>
+  </div>
+
+  <footer>Only numbers are accepted. Prices shown in Indian rupees.</footer>
+</div>
+
+<script>
+// ---- Calculation -----------------------------------------------------
+function calculateDiscount(price, percent) {
+  const savings = round2(price * percent / 100);
+  const finalAmount = round2(price - savings);
+  return { savings, finalAmount };
+}
+function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
+function money(n) {
+  return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// ---- Validation ------------------------------------------------------
+// Keeps only digits and a single decimal point; reports whether anything was removed.
+function sanitizeNumber(raw) {
+  let cleaned = raw.replace(/[^0-9.]/g, "");
+  const firstDot = cleaned.indexOf(".");
+  if (firstDot !== -1) {
+    cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, "");
+  }
+  return { value: cleaned, changed: cleaned !== raw };
+}
+function isValidNumber(str) { return /^\d*\.?\d+$|^\d+\.$/.test(str) && !isNaN(parseFloat(str)); }
+
+const els = {
+  price: document.getElementById("price"),
+  discount: document.getElementById("discount"),
+  priceWrap: document.getElementById("price-wrap"),
+  discountWrap: document.getElementById("discount-wrap"),
+  priceHint: document.getElementById("price-hint"),
+  discountHint: document.getElementById("discount-hint"),
+  was: document.getElementById("was"),
+  final: document.getElementById("final"),
+  badge: document.getElementById("badge"),
+  empty: document.getElementById("empty"),
+  saved: document.getElementById("saved"),
+  applied: document.getElementById("applied"),
+  chips: document.querySelectorAll(".chip")
+};
+
+function setError(wrap, hint, msg) {
+  wrap.classList.toggle("invalid", !!msg);
+  hint.textContent = msg || "";
+}
+
+function guardInput(input, wrap, hint) {
+  const { value, changed } = sanitizeNumber(input.value);
+  if (changed) {
+    input.value = value;
+    setError(wrap, hint, "Numbers only. Letters and symbols were removed.");
+  } else {
+    setError(wrap, hint, "");
+  }
+}
+
+// ---- Rendering -------------------------------------------------------
+let animFrame = null;
+function animateTo(from, to) {
+  cancelAnimationFrame(animFrame);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { els.final.textContent = money(to); return; }
+  const start = performance.now(), dur = 700;
+  (function step(now) {
+    const t = Math.min(1, (now - start) / dur);
+    const ease = 1 - Math.pow(1 - t, 3);
+    els.final.textContent = money(round2(from + (to - from) * ease));
+    if (t < 1) animFrame = requestAnimationFrame(step);
+  })(start);
+}
+
+let shownFinal = 0;
+function update(animate) {
+  const p = els.price.value, d = els.discount.value;
+  els.chips.forEach(c => c.classList.toggle("on", c.dataset.pct === d));
+
+  if (!isValidNumber(p) || !isValidNumber(d)) { showEmpty(); return; }
+  const price = parseFloat(p), pct = parseFloat(d);
+  if (pct > 100) { setError(els.discountWrap, els.discountHint, "Discount can't be more than 100%."); showEmpty(); return; }
+
+  const { savings, finalAmount } = calculateDiscount(price, pct);
+  els.was.textContent = money(price);
+  els.badge.hidden = false;
+  els.badge.textContent = "You save " + money(savings);
+  els.empty.hidden = true;
+  els.saved.textContent = money(savings);
+  els.applied.textContent = pct + "%";
+  if (animate) animateTo(price, finalAmount); else els.final.textContent = money(finalAmount);
+  shownFinal = finalAmount;
+  renderExtras(pct, savings);
+}
+
+function showEmpty() {
+  cancelAnimationFrame(animFrame);
+  els.was.innerHTML = "&nbsp;";
+  els.final.textContent = "₹0.00";
+  els.badge.hidden = true;
+  els.empty.hidden = false;
+  els.saved.textContent = "₹0.00";
+  els.applied.textContent = "0%";
+  clearExtras();
+}
+
+// ---- Extra displays: verdict stamp, meter, savings-could-buy ----------
+const VERDICTS = [
+  { min: 70, emoji: "🚨", word: "Steal!", note: "Grab it before it's gone." },
+  { min: 50, emoji: "🤩", word: "Great deal", note: "Half off or better. Hard to beat." },
+  { min: 25, emoji: "😄", word: "Good deal", note: "A solid saving worth taking." },
+  { min: 10, emoji: "🙂", word: "Decent", note: "A small win. Compare other shops." },
+  { min: 0.01, emoji: "🥱", word: "Meh", note: "Barely a nudge. Wait for a better sale." },
+  { min: 0, emoji: "😶", word: "No deal", note: "No discount applied." }
+];
+const BUYABLES = [
+  { icon: "☕", name: "cups of chai", cost: 20 },
+  { icon: "🍦", name: "ice creams", cost: 60 },
+  { icon: "🎬", name: "movie tickets", cost: 250 },
+  { icon: "🍕", name: "pizzas", cost: 400 }
+];
+const $ = id => document.getElementById(id);
+let lastVerdict = "";
+
+function renderExtras(pct, savings) {
+  const v = VERDICTS.find(x => pct >= x.min);
+  const stamp = $("stamp");
+  stamp.className = "stamp";
+  stamp.innerHTML = '<span class="emoji">' + v.emoji + '</span><span class="word">' + v.word + '</span>';
+  if (v.word !== lastVerdict) { void stamp.offsetWidth; stamp.classList.add("pop"); lastVerdict = v.word; }
+  $("verdict-note").textContent = v.note;
+  $("meter-pay").style.width = (100 - pct) + "%";
+  $("meter-pay-label").textContent = "You pay " + round2(100 - pct) + "%";
+  $("meter-save-label").textContent = "Saved " + pct + "%";
+
+  const rows = BUYABLES.map(b => ({ b, n: Math.floor(savings / b.cost) })).filter(r => r.n >= 1);
+  const list = $("buy-list");
+  if (!rows.length) { list.innerHTML = '<p class="buy-empty">Not even a chai yet. Try a bigger discount or price.</p>'; return; }
+  list.innerHTML = rows.map(r =>
+    '<div class="buy-row"><span class="buy-count">' + r.n.toLocaleString("en-IN") + '</span>' +
+    '<span class="buy-what">' + r.b.name + '</span>' +
+    '<span class="buy-icons">' + r.b.icon.repeat(Math.min(r.n, 6)) + (r.n > 6 ? "…" : "") + '</span></div>'
+  ).join("");
+}
+
+function clearExtras() {
+  lastVerdict = "";
+  const stamp = $("stamp");
+  stamp.className = "stamp idle";
+  stamp.innerHTML = '<span class="emoji">🤔</span><span class="word">Waiting</span>';
+  $("verdict-note").textContent = "Your deal gets a stamp once you enter numbers.";
+  $("meter-pay").style.width = "100%";
+  $("meter-pay-label").textContent = "You pay 100%";
+  $("meter-save-label").textContent = "Saved 0%";
+  $("buy-list").innerHTML = '<p class="buy-empty">Calculate a discount to see what the saved money turns into.</p>';
+}
+
+// ---- Events ----------------------------------------------------------
+els.price.addEventListener("input", () => { guardInput(els.price, els.priceWrap, els.priceHint); update(false); });
+els.discount.addEventListener("input", () => { guardInput(els.discount, els.discountWrap, els.discountHint); update(false); });
+
+els.chips.forEach(chip => chip.addEventListener("click", () => {
+  els.discount.value = chip.dataset.pct;
+  setError(els.discountWrap, els.discountHint, "");
+  update(true);
+}));
+
+document.getElementById("calc").addEventListener("submit", e => {
+  e.preventDefault();
+  setError(els.priceWrap, els.priceHint, isValidNumber(els.price.value) ? "" : "Enter a price, like 2499.");
+  setError(els.discountWrap, els.discountHint, isValidNumber(els.discount.value) ? "" : "Enter a discount, like 25.");
+  update(true);
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+  els.price.value = ""; els.discount.value = "";
+  setError(els.priceWrap, els.priceHint, ""); setError(els.discountWrap, els.discountHint, "");
+  update(false); els.price.focus();
+});
+</script>
+</body>
+</html>
